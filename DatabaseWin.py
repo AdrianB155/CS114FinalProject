@@ -1,4 +1,4 @@
-from CSV_io import db_to_csv
+from CSV_io import db_to_csv, csv_to_db
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 from Creatures import creature
@@ -16,7 +16,12 @@ def open_db_window(parent, db): #open a new window that is all the things needed
     def on_save(): #open up the computer's file explorer to be able to save to a csv file
         filepath = filedialog.asksaveasfilename(defaultextension = ".csv", filetypes = [("CSV files", "*.csv")])
         if not filepath:
+            return #user cancels dialogue
+
+        if not db.all_creatures(): #in case they try to save and there is no creature object currently
+            messagebox.showwarning("Empty", "There are no creatures to save.")
             return
+
         try:
             db_to_csv(db, filepath)
             messagebox.showinfo("Saved", f"Saved {len(db.all_creatures())} creatures.")
@@ -53,12 +58,39 @@ def open_db_window(parent, db): #open a new window that is all the things needed
 
     refresh_table()
 
+    def on_load(): #loading in a csv file
+        filepath = filedialog.askopenfilename(filetypes=[("CSV files", "*.csv")])
+        if not filepath:
+            return  # user cancelled
+        try:
+            added, skipped = csv_to_db(db, filepath)
+        except FileNotFoundError:
+            messagebox.showerror("Error", "That file could not be found.")
+            return
+        except UnicodeDecodeError:
+            messagebox.showerror("Error", "That file isn't a readable CSV.")
+            return
+        except (ValueError, csv.Error, OSError) as e:
+            messagebox.showerror("Import failed", str(e))
+            return
+
+        refresh_table()
+        message = f"Imported {added} creature(s)."
+        if skipped:
+            message += f"\n\nSkipped {len(skipped)}:\n" + "\n".join(skipped[:10])
+            if len(skipped) > 10:
+                message += "\n..."
+            messagebox.showwarning("Import finished with problems", message)
+        else:
+            messagebox.showinfo("Import finished", message)
+
 
 
     functionButtons = tk.Frame(dbWindow) #frame to align function buttons like close and open csv buttons
     functionButtons.place(relx = 1.0, x = -10, y = 10, anchor = "ne")
     tk.Button(functionButtons, text= "Close", command= dbWindow.destroy).pack(pady = 5)
     tk.Button(functionButtons, text="Save to CSV", command=on_save).pack(pady=5)
+    tk.Button(functionButtons, text="Load CSV", command=on_load).pack(pady=5)
 
     manual_add_frame = tk.Frame(dbWindow) #frame to align the entry fields for manual creature creating
     manual_add_frame.place(x=10, y=60, anchor="nw")
@@ -125,5 +157,7 @@ def open_db_window(parent, db): #open a new window that is all the things needed
 
     for entry in (name_input, health_input, init_input, dex_input): # set the entry fields back to normal
         entry.bind("<Key>", lambda e: set_error(e.widget, False))
+
+   #to add: delete creature based on the name
 
     tk.Button(manual_add_frame, text="Add", command=create_creature).grid(row=4, column=0, columnspan=2, pady=5)
