@@ -3,6 +3,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 from Creatures import creature
 from CreatureDB import creatureDB
+import csv
 
 
 
@@ -13,7 +14,7 @@ def open_db_window(parent, db): #open a new window that is all the things needed
 
     tk.Label(dbWindow, text = "Database", font = ("Arial", 20)).pack(pady = 10)
 
-    def on_save(): #open up the computer's file explorer to be able to save to a csv file
+    def on_save(): #open up file dialogue to write new csv file
         filepath = filedialog.asksaveasfilename(defaultextension = ".csv", filetypes = [("CSV files", "*.csv")])
         if not filepath:
             return #user cancels dialogue
@@ -54,21 +55,21 @@ def open_db_window(parent, db): #open a new window that is all the things needed
     def refresh_table():
         table.delete(*table.get_children())
         for c in db.all_creatures():
-            table.insert("", tk.END, values=(c.name, c.health, c.init_mod, c.dex_mod))
+            table.insert("", tk.END, iid=c.name, values=(c.name, c.health, c.init_mod, c.dex_mod))
 
     refresh_table()
 
     def on_load(): #loading in a csv file
         filepath = filedialog.askopenfilename(filetypes=[("CSV files", "*.csv")])
         if not filepath:
-            return  # user cancelled
+            return  # user cancelled dialogue
         try:
             added, skipped = csv_to_db(db, filepath)
         except FileNotFoundError:
-            messagebox.showerror("Error", "That file could not be found.")
+            messagebox.showerror("Error", "That file could not be found.") #if file can't be found
             return
         except UnicodeDecodeError:
-            messagebox.showerror("Error", "That file isn't a readable CSV.")
+            messagebox.showerror("Error", "That file isn't a readable CSV.") #cannot be read as UTF-8 text
             return
         except (ValueError, csv.Error, OSError) as e:
             messagebox.showerror("Import failed", str(e))
@@ -129,8 +130,9 @@ def open_db_window(parent, db): #open a new window that is all the things needed
         set_error(entry, False)
         return value
 
-    def create_creature(): #create a creature object based on the user's input fields if they are valid
-        name = name_input.get().strip() #strip name so it isn't just spaces
+    def read_form():
+
+        name = name_input.get().strip() #strip things like spaces
         name_ok = bool(name)
         set_error(name_input, not name_ok)
 
@@ -138,26 +140,77 @@ def open_db_window(parent, db): #open a new window that is all the things needed
         init_mod = read_int(init_input)
         dex_mod = read_int(dex_input)
 
-        if not name_ok or None in (health, init_mod, dex_mod): #if name is wrong or the other integer fields are not valid
+        if not name_ok or None in (health, init_mod, dex_mod): #missing or invalid entry field data
             status_label.config(text="Fix the highlighted fields.")
-            return
+            return None
+        return name, health, init_mod, dex_mod
 
-        new_creature = creature(name, health, init_mod, dex_mod) #creates the creature object based on the current entry fields
-        if not db.add_creature(new_creature): #checks if the creature of the same name exists
+    def clear_form(): #empty entry fields
+        for entry in (name_input, health_input, init_input, dex_input):
+            entry.delete(0, tk.END)
+        name_input.focus()
+
+    def create_creature(): #turn entry fields into a creature object
+        values = read_form()
+        if values is None: #invalid entry fields, mistakes are already highlighted
+            return
+        name = values[0]
+        if not db.add_creature(creature(*values)): #check if the name already exists
             set_error(name_input, True)
             status_label.config(text=f"A creature named {name} already exists.")
             return
-
-        for entry in (name_input, health_input, init_input, dex_input): #makes the entry fields empty
-            entry.delete(0, tk.END)
-        name_input.focus()
+        clear_form() #empty entry fields on success
         status_label.config(text=f"Added {name}. ({len(db.all_creatures())} total)")
         refresh_table()
 
+    def selected_name(): #returns what is selected or none if nothing is
+        selection = table.selection()
+        return selection[0] if selection else None
 
-    for entry in (name_input, health_input, init_input, dex_input): # set the entry fields back to normal
-        entry.bind("<Key>", lambda e: set_error(e.widget, False))
+    def delete_selected(): #deleting a creature from the table
+        name = selected_name()
+        if name is None: #something has to be selected
+            status_label.config(text="Select a creature in the table first.")
+            return
+        if messagebox.askyesno("Delete", f"Delete {name}?"): #give a prompt to the user to confirm
+            db.delete_creature(name)
+            refresh_table()
+            status_label.config(text=f"Deleted {name}.")
 
-   #to add: delete creature based on the name
+    def load_selected_into_form(): #load selected creature into entry fields
+        name = selected_name()
+        if name is None: #something has to be selected
+            status_label.config(text="Select a creature in the table first.")
+            return
+        c = db.database[name]
+        clear_form()
+        name_input.insert(0, c.name)
+        health_input.insert(0, c.health)
+        init_input.insert(0, c.init_mod)
+        dex_input.insert(0, c.dex_mod)
+        status_label.config(text=f"Editing {name}. Change fields, then press Update Selected.") #instructions to user
+
+    def update_selected():
+        old_name = selected_name()
+        if old_name is None:
+            status_label.config(text="Select a creature in the table first.") #something has to be selected
+            return
+        values = read_form()
+        if values is None: #Invalid entry fields, problems are highlighted
+            return
+        if not db.update_creature(old_name, creature(*values)):
+            set_error(name_input, True)
+            status_label.config(text=f"A creature named {values[0]} already exists.") #renaming to a creature that already has that name
+            return
+        clear_form()
+        refresh_table()
+        status_label.config(text=f"Updated {values[0]}.")
+
+    action_frame = tk.Frame(dbWindow) #edit action frame and buttons
+    action_frame.place(x=10, y=750, anchor="nw")
+    tk.Button(action_frame, text="Edit Selected", command=load_selected_into_form).pack(side="left", padx=5)
+    tk.Button(action_frame, text="Update Selected", command=update_selected).pack(side="left", padx=5)
+    tk.Button(action_frame, text="Delete Selected", command=delete_selected).pack(side="left", padx=5)
+
 
     tk.Button(manual_add_frame, text="Add", command=create_creature).grid(row=4, column=0, columnspan=2, pady=5)
