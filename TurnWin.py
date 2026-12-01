@@ -4,16 +4,16 @@ from tkinter import ttk, messagebox, filedialog
 from CSV_io import csv_to_db
 
 def open_turn_window(parent, db, turn_order):
-    win = tk.Toplevel(parent)
-    win.title("Create Turn Order")
-    win.geometry("1100x700")
+    turnWindow = tk.Toplevel(parent)
+    turnWindow.title("Create Turn Order")
+    turnWindow.geometry("1100x700")
 
-    win.grid_columnconfigure(0, weight=3)
-    win.grid_columnconfigure(1, weight=1)
-    win.grid_rowconfigure(0, weight=1)
+    turnWindow.grid_columnconfigure(0, weight=3)
+    turnWindow.grid_columnconfigure(1, weight=1)
+    turnWindow.grid_rowconfigure(0, weight=1)
 
     #turn order table
-    left = tk.Frame(win)
+    left = tk.Frame(turnWindow)
     left.grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
 
     header = tk.Frame(left)
@@ -41,7 +41,7 @@ def open_turn_window(parent, db, turn_order):
 
 
     #database things to add creatures to turn order
-    right = tk.Frame(win)
+    right = tk.Frame(turnWindow)
     right.grid(row=0, column=1, sticky="nsew", padx=10, pady=10)
     tk.Label(right, text="Database", font=("Arial", 16)).pack(anchor="w")
 
@@ -57,12 +57,12 @@ def open_turn_window(parent, db, turn_order):
     count_input.pack(side="left", padx=5)
 
     #initiative controls
-    bottom = tk.Frame(win)
+    bottom = tk.Frame(turnWindow)
     bottom.grid(row=1, column=0, columnspan=2, sticky="ew", padx=10, pady=10)
     tk.Label(bottom, text="Initiative:").pack(side="left")
     init_input = tk.Entry(bottom, width=8)
     init_input.pack(side="left", padx=5)
-    status_label = tk.Label(win, text="")
+    status_label = tk.Label(turnWindow, text="")
     status_label.grid(row=2, column=0, columnspan=2, pady=(0, 10))
 
     #refreshing table
@@ -129,18 +129,18 @@ def open_turn_window(parent, db, turn_order):
         refresh_order()
 
     def roll_all(): #roll everyone, including overridden creatures
-        if messagebox.askyesno("Roll all", "This overwrites every initiative, including manual ones. Continue?"):
+        if messagebox.askyesno("Roll all", "This overwrites every initiative, including manual ones. Continue?", parent = turnWindow):
             turn_order.roll_initiative(only_unset=False)
             refresh_order()
 
     def on_load(): #loading a csv file for adding
-        filepath = filedialog.askopenfilename(filetypes=[("CSV files", "*.csv")])
+        filepath = filedialog.askopenfilename(filetypes=[("CSV files", "*.csv")], parent = turnWindow)
         if not filepath:
             return
         try:
             added, skipped = csv_to_db(db, filepath)
         except (ValueError, csv.Error, OSError) as e:
-            messagebox.showerror("Import failed", str(e))
+            messagebox.showerror("Import failed", str(e), parent = turnWindow)
             return
         refresh_db()
         status_label.config(text=f"Imported {added} creature(s), skipped {len(skipped)}.")
@@ -171,7 +171,7 @@ def open_turn_window(parent, db, turn_order):
     tk.Button(right, text="Add to Turn Order", command=add_selected).pack(fill="x", pady=3)
     tk.Button(right, text="Remove Selected", command=remove_selected).pack(fill="x", pady=3)
     tk.Button(right, text="Load CSV", command=on_load).pack(fill="x", pady=3)
-    tk.Button(right, text="Close", command=win.destroy).pack(fill="x", pady=3)
+    tk.Button(right, text="Close", command=turnWindow.destroy).pack(fill="x", pady=3)
 
     #initiative buttons
     tk.Button(bottom, text="Set Initiative", command=set_initiative).pack(side="left", padx=5)

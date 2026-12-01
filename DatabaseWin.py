@@ -17,19 +17,19 @@ def open_db_window(parent, db): #open a new window that is all the things needed
     tk.Label(dbWindow, text = "Database", font = ("Arial", 20)).pack(pady = 10)
 
     def on_save(): #open up file dialogue to write new csv file
-        filepath = filedialog.asksaveasfilename(defaultextension = ".csv", filetypes = [("CSV files", "*.csv")])
+        filepath = filedialog.asksaveasfilename(defaultextension = ".csv", filetypes = [("CSV files", "*.csv")], parent = dbWindow)
         if not filepath:
             return #user cancels dialogue
 
         if not db.all_creatures(): #in case they try to save and there is no creature object currently
-            messagebox.showwarning("Empty", "There are no creatures to save.")
+            messagebox.showwarning("Empty", "There are no creatures to save.", parent = dbWindow)
             return
 
         try:
             db_to_csv(db, filepath)
-            messagebox.showinfo("Saved", f"Saved {len(db.all_creatures())} creatures.")
+            messagebox.showinfo("Saved", f"Saved {len(db.all_creatures())} creatures.", parent = dbWindow)
         except OSError as e:
-            messagebox.showerror("Error", f"Could not write file: {e}")
+            messagebox.showerror("Error", f"Could not write file: {e}", parent = dbWindow)
 
 
     table_frame = tk.Frame(dbWindow) #table to display
@@ -62,19 +62,19 @@ def open_db_window(parent, db): #open a new window that is all the things needed
     refresh_table()
 
     def on_load(): #loading in a csv file
-        filepath = filedialog.askopenfilename(filetypes=[("CSV files", "*.csv")])
+        filepath = filedialog.askopenfilename(filetypes=[("CSV files", "*.csv")], parent = dbWindow)
         if not filepath:
             return  # user cancelled dialogue
         try:
             added, skipped = csv_to_db(db, filepath)
         except FileNotFoundError:
-            messagebox.showerror("Error", "That file could not be found.") #if file can't be found
+            messagebox.showerror("Error", "That file could not be found." , parent = dbWindow) #if file can't be found
             return
         except UnicodeDecodeError:
-            messagebox.showerror("Error", "That file isn't a readable CSV.") #cannot be read as UTF-8 text
+            messagebox.showerror("Error", "That file isn't a readable CSV.", parent = dbWindow) #cannot be read as UTF-8 text
             return
         except (ValueError, csv.Error, OSError) as e:
-            messagebox.showerror("Import failed", str(e))
+            messagebox.showerror("Import failed", str(e), parent = dbWindow)
             return
 
         refresh_table()
@@ -83,9 +83,9 @@ def open_db_window(parent, db): #open a new window that is all the things needed
             message += f"\n\nSkipped {len(skipped)}:\n" + "\n".join(skipped[:10])
             if len(skipped) > 10:
                 message += "\n..."
-            messagebox.showwarning("Import finished with problems", message)
+            messagebox.showwarning("Import finished with problems", message, parent = dbWindow)
         else:
-            messagebox.showinfo("Import finished", message)
+            messagebox.showinfo("Import finished", message, parent = dbWindow)
 
 
 
@@ -174,7 +174,7 @@ def open_db_window(parent, db): #open a new window that is all the things needed
         if name is None: #something has to be selected
             status_label.config(text="Select a creature in the table first.")
             return
-        if messagebox.askyesno("Delete", f"Delete {name}?"): #give a prompt to the user to confirm
+        if messagebox.askyesno("Delete", f"Delete {name}?", parent = dbWindow): #give a prompt to the user to confirm
             db.delete_creature(name)
             refresh_table()
             status_label.config(text=f"Deleted {name}.")

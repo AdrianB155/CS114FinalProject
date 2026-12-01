@@ -1,0 +1,13 @@
+name,health,initiative modifier,dexterity modifier
+Adult Red Dragon,256,0,0
+Goblin,7,2,2
+Hobgoblin,11,1,1
+Bugbear,27,2,2
+Owlbear,59,1,1
+Knight,52,0,0
+Guard,11,1,1
+Bandit,11,1,1
+Bandit Captain,65,3,3
+Hyena,5,1,1
+Owl,1,1,1
+Zombie,22,-2,-2
