@@ -4,7 +4,9 @@ from tkinter import ttk, messagebox, filedialog
 from Creatures import creature
 from CreatureDB import creatureDB
 import csv
+import requests
 
+URL = "https://www.dnd5eapi.co/api/2014/monsters/"
 
 
 def open_db_window(parent, db): #open a new window that is all the things needed to import or create a database object
@@ -214,3 +216,51 @@ def open_db_window(parent, db): #open a new window that is all the things needed
 
 
     tk.Button(manual_add_frame, text="Add", command=create_creature).grid(row=4, column=0, columnspan=2, pady=5)
+
+    api_frame = tk.Frame(dbWindow)  #api action frame and button
+    api_frame.place(x=450, y=60, anchor="nw")
+
+    tk.Label(api_frame, text="Search D&D API:").grid(row=0, column=0, sticky="w", padx=5, pady=5)
+    api_input = tk.Entry(api_frame, width=25, font=("Arial", 12))
+    api_input.grid(row=1, column=0, padx=5, pady=5)
+
+    def search_api():
+        search = api_input.get().strip().lower().replace(" ", "-") #lots of text modifying to make it acceptable
+        if not search: #nothing entered
+            set_error(api_input, True)
+            status_label.config(text="Enter a monster name to search.")
+            return
+
+        try: #user takes too long
+            response = requests.get(URL + search, timeout=10)
+        except requests.exceptions.RequestException:
+            status_label.config(text="Could not reach the API. Check your internet connection.")
+            return
+
+        if response.status_code == 404: #name not found
+            set_error(api_input, True)
+            status_label.config(text=f'"{api_input.get().strip()}" was not found.')
+            return
+        if not response.ok:
+            status_label.config(text=f"API error ({response.status_code}). Try again later.")
+            return
+
+        try: #make creature object based on api data
+            data = response.json()
+            dex_mod = (data["dexterity"] - 10) // 2
+            new_creature = creature(data["name"], data["hit_points"], dex_mod, dex_mod)
+        except (ValueError, KeyError, TypeError): #api returns wrong data type
+            status_label.config(text="The API returned data in an unexpected format.")
+            return
+
+        if not db.add_creature(new_creature): #if the creature already exists
+            set_error(api_input, True)
+            status_label.config(text=f"A creature named {new_creature.name} already exists.")
+            return
+
+        set_error(api_input, False)
+        api_input.delete(0, tk.END)
+        status_label.config(text=f"Added {new_creature.name}. ({len(db.all_creatures())} total)")
+        refresh_table()
+
+    tk.Button(api_frame, text="Search", command=search_api).grid(row=2, column=0, padx=5, pady=5)
